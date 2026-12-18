@@ -1,0 +1,46 @@
+import AppKit
+import Darwin
+
+final class SessionLock {
+    private let fd: Int32
+    init?() {
+        let path = FileManager.default.temporaryDirectory
+            .appendingPathComponent("local.sun.logibattery." + String(getuid()) + ".lock").path
+        let f = Darwin.open(path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard f >= 0 else { return nil }
+        guard flock(f, LOCK_EX | LOCK_NB) == 0 else { Darwin.close(f); return nil }
+        fd = f
+    }
+    deinit { Darwin.close(fd) }
+}
+
+@main enum Main {
+    @MainActor static func main() {
+        if CommandLine.arguments.contains("--probe") {
+            let found = BatterySource.read(allowDirect: false) { false }
+            for role in DeviceRole.allCases {
+                guard let r = found.first(where: { $0.role == role }) else { print("\(role.label)：未检测到"); continue }
+                print("\(role.label)：\(r.name) | \(r.transport) | \(r.percent.map { "\($0)%" } ?? "--") | \(r.charge.label)")
+            }
+            return
+        }
+        if CommandLine.arguments.contains("--self-test") {
+            SelfTests.run()
+            return
+        }
+        if CommandLine.arguments.contains("--lock-check") {
+            guard let a = SessionLock() else { exit(75) }
+            withExtendedLifetime(a) { print("lock acquired") }
+            return
+        }
+        guard let lock = SessionLock() else { exit(75) }
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        let delegate = BatteryMenu()
+        app.delegate = delegate
+        if CommandLine.arguments.contains("--smoke-test") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 75) { NSApp.terminate(nil) }
+        }
+        withExtendedLifetime((lock, delegate)) { app.run() }
+    }
+}
