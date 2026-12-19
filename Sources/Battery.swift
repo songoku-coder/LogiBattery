@@ -46,7 +46,7 @@ enum BatterySource {
         return percentage(value)
     }
 
-    static func read(allowDirect: Bool = true, report: (String) -> Void = { _ in }, cancelled: () -> Bool) -> [Reading] {
+    static func read(allowDirect: Bool = true, report: (HardwareDiagnostic) -> Void = { _ in }, cancelled: () -> Bool) -> [Reading] {
         guard !cancelled() else { return [] }
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         // Enumeration only; the manager is never opened or registered for input events.
@@ -54,12 +54,12 @@ enum BatterySource {
         // 即使枚举为空，也由本次后台刷新提供权限诊断，绘图无需再次预检。
         let optedIn = allowDirect && UserDefaults.standard.bool(forKey: "HIDPPEnabled")
         let direct = optedIn && CGPreflightListenEventAccess()
-        if optedIn && !direct { report("电量直读：输入监控权限不可用") }
+        if optedIn && !direct { report(.permission) }
         guard let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> else { return [] }
         let candidates = devices.compactMap(Candidate.init).sorted {
             if ($0.percent != nil) != ($1.percent != nil) { return $0.percent != nil }
             if ($0.charge == .unknown) != ($1.charge == .unknown) { return $0.charge != .unknown }
-            return ($0.name, $0.transport, -$0.reportSize) < ($1.name, $1.transport, -$1.reportSize)
+            return ($0.name, $0.transportSortKey, -$0.reportSize) < ($1.name, $1.transportSortKey, -$1.reportSize)
         }
         let deadline = ProcessInfo.processInfo.systemUptime + 3.4
         var results: [Reading] = DeviceRole.allCases.compactMap { role in
@@ -88,7 +88,7 @@ enum BatterySource {
             if !cancelled() {
                 let summary = reader.boltSummary
                 report(summary)
-                Logger(subsystem: "local.sun.logibattery", category: "Bolt").notice("\(summary, privacy: .public)")
+                Logger(subsystem: "local.sun.logibattery", category: "Bolt").notice("\(String(describing: summary), privacy: .public)")
             }
             for reading in bolt {
                 if let i = results.firstIndex(where: { $0.role == reading.role }),
@@ -113,6 +113,8 @@ enum BatterySource {
         let role: DeviceRole
         let name: String
         let transport: String
+        // 保留 1.1.0 缺少 Transport 时的排序键，不将其用于显示。
+        let transportSortKey: String
         let percent: Int?
         let charge: Charge
         let reportSize: Int
@@ -147,7 +149,9 @@ enum BatterySource {
             self.device = device
             self.role = role
             self.name = name
-            let transport = (prop("Transport") as? String) ?? "未知"
+            let rawTransport = prop("Transport") as? String
+            transportSortKey = rawTransport ?? "未知"
+            let transport = rawTransport ?? ""
             self.transport = transport
             self.reportSize = int("MaxOutputReportSize") ?? 0
             self.vendorInterface = (page ?? 0) >= 0xff00
@@ -260,11 +264,12 @@ private final class HIDPPReader {
     private var rootReplies = 0
     private var longFallbacks = 0
 
-    var boltSummary: String {
+    var boltSummary: HardwareDiagnostic {
         if let openStatus, openStatus != kIOReturnSuccess {
-            return "Bolt：共享打开失败（" + String(format: "0x%08X", UInt32(bitPattern: openStatus)) + "）"
+            return .openFailed(String(format: "0x%08X", UInt32(bitPattern: openStatus)))
         }
-        return "Bolt：识别 \(namedSlots)，精确电量 \(preciseReadings)/2；电量特性回复 \(rootReplies)，长帧回退 \(longFallbacks)，回复 \(acceptedReplies)/\(vendorReplies)，超时 \(waitFailures)，发送失败 \(writeFailures)"
+        return .bolt(namedSlots, preciseReadings, rootReplies, longFallbacks,
+                     acceptedReplies, vendorReplies, waitFailures, writeFailures)
     }
 
     init(_ device: IOHIDDevice, deadline: TimeInterval) {

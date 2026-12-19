@@ -21,11 +21,21 @@ final class SessionLock {
 
 @main enum Main {
     @MainActor static func main() {
+        #if WINDOW_TESTS
+        if CommandLine.arguments.contains("--persistence") {
+            LanguageTests.persistence(CommandLine.arguments.last!)
+            return
+        }
+        #endif
         if CommandLine.arguments.contains("--probe") {
             let found = BatterySource.read(allowDirect: false) { false }
             for role in DeviceRole.allCases {
-                guard let r = found.first(where: { $0.role == role }) else { print("\(role.label)：未检测到"); continue }
-                print("\(role.label)：\(r.name) | \(r.transport) | \(r.percent.map { "\($0)%" } ?? "--") | \(r.charge.label)")
+                guard let r = found.first(where: { $0.role == role }) else {
+                    print(L("probe", role.label, L("missing")))
+                    continue
+                }
+                let info = [r.name, r.connection, r.percent.map { "\($0)%" } ?? "--", r.charge.label]
+                print(L("probe", role.label, info.joined(separator: " | ")))
             }
             return
         }

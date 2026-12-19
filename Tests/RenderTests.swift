@@ -56,7 +56,7 @@ import AppKit
         precondition(reps.allSatisfy { $0 is NSBitmapImageRep && $0.size == CGSize(width: 54, height: 22) })
         precondition(reps.map(\.pixelsWide).sorted() == [54, 108])
         render(missing, dark, 22, [1, 2])
-        precondition(button.writes == 9 && button.toolTip == "键盘 --；鼠标 --")
+        precondition(button.writes == 9 && button.toolTip == L("tooltip.row", DeviceRole.keyboard.label, "--") + L("tooltip.separator") + L("tooltip.row", DeviceRole.mouse.label, "--"))
         render(rows, dark, 22, [1, 2])
         precondition(button.writes == 10 && generated == 10)
         print("PASS: content, charging, appearance, height, scaling, bitmap-only reps, disconnect and recovery")

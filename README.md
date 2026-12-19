@@ -1,87 +1,95 @@
 <p align="center">
-  <img src="Resources/LogiBattery.png" width="96" height="96" alt="LogiBattery 应用图标">
+  <img src="Resources/LogiBattery.png" width="96" height="96" alt="LogiBattery">
 </p>
 <h1 align="center">LogiBattery</h1>
-<p align="center">在 Mac 菜单栏一眼看清罗技键鼠电量，打开原生窗口查看充电状态与连接方式。</p>
+<p align="center">Check your Logitech keyboard and mouse batteries at a glance in the Mac menu bar.</p>
+<p align="center"><a href="./README.ja.md">🇯🇵 日本語</a> ｜ <a href="./README.md"><strong>🇺🇸 English</strong></a> ｜ <a href="./README.zh-CN.md">🇨🇳 简体中文</a></p>
 <p align="center">
-  <img src="docs/images/version.svg" alt="版本 1.1.0">
-  <img src="docs/images/macos.svg" alt="macOS 15 或更高版本">
-  <img src="docs/images/chip.svg" alt="Apple 芯片">
+  <a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.0"><img src="docs/images/version.svg" alt="v1.2.0"></a>
+  <img src="docs/images/macos.svg" alt="macOS 15+">
+  <img src="docs/images/chip.svg" alt="Apple Silicon">
   <img src="docs/images/swift.svg" alt="Swift 6.2.3">
 </p>
 <p align="center">
-  <strong><a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.1.0/LogiBattery-1.1.0-macOS-arm64.zip">下载 LogiBattery 1.1.0 · Apple 芯片版</a></strong>
- 　·　<a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.1.0/SHA256SUMS.txt">SHA-256 校验文件</a>
- 　·　<a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.1.0">更新说明</a>
+  <a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.0/LogiBattery-1.2.0-macOS-arm64.zip"><img src="docs/images/en/download.svg" width="300" height="44" alt="Download for Mac · v1.2.0"></a><br>
+  <sub><a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.0/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.0">Release notes</a>　·　macOS 15+ / arm64</sub>
 </p>
 <p align="center">
-  <img src="docs/images/01-overview-light.png" width="816" alt="设备概览，左侧键盘、右侧鼠标，使用演示数据">
-  <br>
-  <sub>以下所有截图均使用演示数据，设备名称、电量及权限状态仅供展示。</sub>
+  <img src="docs/images/en/overview-light.png" width="816" alt="Keyboard and mouse battery levels in Light Mode"><br>
+  <sub>Actual app windows with sample device, battery, and permission data.</sub>
 </p>
 
-## 两行看电量，一个窗口看详情
+## Two batteries, one menu bar icon
 
-- **菜单栏常驻**　上排键盘、下排鼠标，不占用程序坞。电量 11%–20% 时显示橙色，0%–10% 时显示红色，充电时显示绿色闪电。
-- **设备概览**　查看电量、充电状态、连接方式和上次更新时间。没有精确读数时显示 `--`，可点开「诊断」了解读取情况。
-- **按需提醒**　可选的低电量通知在电量降至 20% 或以下时分别提醒。充电时暂停提醒。
-- **一处修改，两处同步**　按 ⌘, 打开通用设置。默认每 5 分钟刷新，可选 1、5、10、30 或 60 分钟。菜单栏和窗口共用同一套读数与设置。
+- **Keyboard on top, mouse below.** Each row shows its own percentage. Orange means 11–20%, red means 10% or less, and a green bolt means charging. No Dock icon.
+- **A closer look.** Open the native device window for illustrated device cards, charging status, connection type, last update, and diagnostics. All four pages support Light and Dark Mode.
+- **Separate alerts.** Opt in to notifications at 20% or less for each device. Charging or missing readings won’t trigger an alert.
+- **Refresh on your terms.** Refresh now or choose 1, 5, 10, 30, or 60 minutes. The default is 5 minutes.
+- **Switch languages instantly.** Follow macOS or choose English, Japanese, or Simplified Chinese. Changes in the menu and the window stay in sync.
 
-手动启动会打开窗口。关闭窗口后，菜单栏继续工作。点按「打开 LogiBattery」或再次双击应用即可返回。可选的登录启动保持静默。
+## Inside the app
 
-## 界面一览
-
-| 浅色模式 | 深色模式 |
+| Overview · Dark Mode | General |
 | :---: | :---: |
-| ![浅色模式](docs/images/01-overview-light.png) | ![深色模式](docs/images/02-overview-dark.png) |
-| **通知设置** | **通用设置** |
-| ![通知设置](docs/images/03-notifications.png) | ![通用设置](docs/images/04-general.png) |
-| **关于** | **未检测到设备** |
-| ![关于](docs/images/05-about.png) | ![未检测到设备](docs/images/06-empty.png) |
+| ![Overview · Dark Mode](docs/images/en/overview-dark.png) | ![General](docs/images/en/general-light.png) |
+| **Notifications** | **About** |
+| ![Notifications](docs/images/en/notices-light.png) | ![About](docs/images/en/about-dark.png) |
 
-## 设备与兼容性
+## Requirements and compatibility
 
-需要 **macOS 15 或更高版本**及 **Apple 芯片**。界面为简体中文。
+**macOS 15 or later · Apple silicon (arm64).** No Intel build. Available readings depend on the device and how it connects.
 
-| 连接方式 | 支持情况 |
+| Connection | What to expect |
 | --- | --- |
-| 系统提供的读数 | 默认读取 macOS 公开的罗技键盘和鼠标电量，无需开启直读 |
-| Logi Bolt | 支持 USB-A 接收器 `046D:C548` 的可选直读。项目早期曾通过该接收器读取 MX Keys S 和 MX Master 3S 的电量 |
-| 蓝牙直连 | 部分设备可通过厂商接口直读，取决于设备和系统提供的接口 |
+| macOS battery data | By default, LogiBattery uses exact percentages exposed by macOS for Logitech keyboards and mice. |
+| Logi Bolt | Optional direct readings for the USB-A receiver `046D:C548`. Earlier testing with this receiver returned battery levels for MX Keys S and MX Master 3S. |
+| Bluetooth | Direct readings work on some devices that expose a compatible Logitech HID++ interface. |
 
-## 安装
+Direct readings through Unifying or other Bolt receiver IDs aren’t supported. Version 1.2.0 was tested with simulated devices. Hardware coverage hasn’t been revalidated for this release.
 
-1. 下载上方的应用 ZIP 和校验文件，放在同一个文件夹。在该目录的终端执行 `shasum -a 256 -c SHA256SUMS.txt`，确认显示 `OK`。
-2. 如有旧版正在运行，请从菜单栏退出。解压 ZIP，将 `LogiBattery.app` 拖到「应用程序」并双击打开。
-3. 本版使用临时签名（Ad hoc），没有 Developer ID 签名，未经 Apple 公证。macOS 可能阻止首次打开。请先核实来源和校验值，校验失败或系统提示恶意软件时不要运行。
+## Install or upgrade
 
-## 权限与隐私
+1. Download the app ZIP and SHA-256 file above into the same folder. In Terminal, run `shasum -a 256 -c SHA256SUMS.txt` there and check for `OK`.
+2. Quit the previous version from the menu bar. Unzip the download, move `LogiBattery.app` to Applications, replace the previous copy if needed, and open the app. Existing preferences carry over.
+3. This build is **ad hoc signed**, without a Developer ID signature or Apple notarization. macOS may block it. Verify the source and checksum first. Don’t run it if verification fails or macOS reports malware. You can also build from source below.
 
-- **输入监控**　仅 Bolt／蓝牙直读需要此权限来访问厂商 HID 接口。若要使用，请在「系统设置 → 隐私与安全性 → 输入监控」允许 LogiBattery，退出并重新打开应用，再开启「启用 Bolt／蓝牙电量直读」。升级后可能需要重新授权。
-- **通知和登录启动**　默认关闭。首次开启低电量提醒时，系统会请求通知权限。登录启动由 macOS 管理。
-- **本机处理**　不记录按键、鼠标操作、设备序列号或蓝牙地址，不更改配对。Bolt 诊断仅在本机记录查询计数和错误状态。应用不在后台联网，点按关于页的项目或版本链接时由默认浏览器打开。
+## Permissions and privacy
 
-## 从源码构建
+- **Input Monitoring** is needed only for direct Bolt or Bluetooth readings. In System Settings → Privacy & Security → Input Monitoring, allow LogiBattery. Quit and reopen it, then enable direct readings in General. You may need to grant access again after upgrading.
+- **Notifications** and **Open at Login** are off by default. macOS asks for permission when you first enable alerts.
+- Battery data stays on your Mac. LogiBattery doesn’t record keystrokes, pointer activity, serial numbers, or Bluetooth addresses, or change device pairings. Bolt diagnostics log counters and error status locally. There’s no background network access. Links in About open in your browser when clicked.
 
-在安装了 Xcode 的 Apple 芯片 Mac 上，从仓库根目录执行以下命令。项目使用 SwiftUI 和 AppKit，无第三方软件包依赖。
+## Using LogiBattery
+
+Click the menu bar icon to refresh or choose **Open LogiBattery**. Press ⌘, to open General or ⌘W to close the window. The menu bar icon stays active. Opening the app manually shows the window. Launching at login keeps it hidden.
+
+Choose **General → Language** or **Language** in the menu bar. **System Default** uses the first supported language in your macOS list. All Chinese variants use Simplified Chinese. If none match, the app uses English. A manual choice persists across launches.
+
+## FAQ
+
+**Why do I see `--`?** The device may be asleep, out of reach, or reporting only a rough level. A full-charge status alone doesn’t count as an exact percentage. Check Diagnostics in Overview.
+
+**Does changing the language reconnect my devices?** No. The current page stays open, and switching languages doesn’t request a new battery reading. System permission dialogs follow macOS.
+
+**How do I uninstall or roll back?** Turn off Open at Login if enabled, quit the app, and remove it from Applications. Revoke permissions if desired. Previous builds are available in [Releases](https://github.com/songoku-coder/LogiBattery/releases).
+
+## Build from source
+
+On an Apple silicon Mac with Xcode installed, run these commands from a fresh clone. The app uses SwiftUI and AppKit with no third-party packages.
 
 ```sh
 ./Scripts/build.sh
-open dist/1.1.0/LogiBattery.app
+open dist/1.2.0/LogiBattery.app
 ```
 
-如需运行原有自检，先退出所有 LogiBattery 实例，再执行 `./dist/1.1.0/LogiBattery.app/Contents/MacOS/LogiBattery --self-test`。也可在图形会话中运行 `./Scripts/window-tests.sh`，使用隔离测试程序和模拟读数验证窗口。
+Quit any running copy before opening the new build. For isolated tests with simulated readings, run `./Scripts/window-tests.sh` in a graphical session.
 
-## 卸载与回滚
+## Release history
 
-如已开启登录启动，先在应用中关闭。退出 LogiBattery，从「应用程序」移除它，并按需撤销输入监控与通知权限。需要旧版时可下载 [v1.0.0](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.0.0)。
-
-## 已知限制
-
-- v1.1.0 已通过模拟读数和窗口测试，尚未完成真实硬件复测和长期运行验证。
-- 设备休眠、通信超时或仅提供粗略电量档位时可能没有百分比。暂不支持 Unifying 和其他 Bolt 产品 ID 的直读。
-- 当前仅提供 Apple 芯片构建，暂不支持 Intel Mac。
+- [1.2.0 · Build 6](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.0) — English and Japanese join Simplified Chinese, with automatic language selection and live switching.
+- [1.1.0](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.1.0) — Native four-page window, original keyboard and mouse artwork, and settings shared with the menu bar.
+- [1.0.0](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.0.0) — Two-row menu bar display and Logi Bolt direct readings.
 
 ---
 
-LogiBattery 是独立的非官方项目，与 Logitech 无隶属关系。设备通信实现参考了 Linux HID++ 驱动和 Solaar 的协议资料，未随应用分发这些项目的代码。相关商标归各自权利人所有。本仓库目前未指定开源许可证。
+Independent project, unaffiliated with Logitech. The implementation draws on protocol information from the Linux HID++ driver and Solaar. No code from those projects is bundled. Trademarks belong to their respective owners. This repository has no specified open-source license.

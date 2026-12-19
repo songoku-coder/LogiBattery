@@ -1,48 +1,68 @@
 import SwiftUI
 
+enum PermissionState {
+    case allowed, denied, pending, checking
+    @MainActor var label: String {
+        switch self {
+        case .allowed: L("allowed")
+        case .denied: L("denied")
+        case .pending: L("pending")
+        case .checking: L("checking")
+        }
+    }
+}
+
 struct SettingsView: View {
     let state: WindowState
     private var options: Options { state.options }
     var body: some View {
         let general = state.page == .general
-        VStack(alignment: .leading, spacing: 16) {
-            Text(state.page.rawValue).font(.system(size: 25, weight: .bold)).padding(.bottom, 5)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(state.page.title).font(.system(size: 25, weight: .bold)).padding(.bottom, 5)
             if general {
-                section("基础设置") {
-                    setting("登录时自动启动", enabled: options.login || options.approval) { state.menu?.toggleLogin() }
-                    if options.approval { hint("请在系统设置的「登录项与扩展」中批准启动。") }
+                section(L("basic")) {
+                    HStack {
+                        Text(L("language"))
+                        Spacer()
+                        Picker(L("language"), selection: state.languageBinding) {
+                            ForEach(AppLanguage.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }.pickerStyle(.menu).labelsHidden().frame(width: 174)
+                    }
                     Divider()
-                    setting("启用 Bolt／蓝牙电量直读", enabled: options.direct) { state.menu?.toggleDirect() }
+                    setting(L("login"), enabled: options.login || options.approval) { state.menu?.toggleLogin() }
+                    if options.approval { hint(L("login.hint")) }
+                    Divider()
+                    setting(L("direct"), enabled: options.direct) { state.menu?.toggleDirect() }
                     Divider()
                     HStack {
-                        Text("自动刷新间隔")
+                        Text(L("interval"))
                         Spacer()
-                        Picker("自动刷新间隔", selection: Binding(get: { options.interval },
+                        Picker(L("interval"), selection: Binding(get: { options.interval },
                                                           set: { state.menu?.setInterval($0) })) {
-                            ForEach(BatteryMenu.configuredIntervals, id: \.self) { Text("\($0) 分钟").tag($0) }
-                        }.labelsHidden().frame(width: 118)
+                            ForEach(BatteryMenu.configuredIntervals, id: \.self) { Text(Language.shared.minutes($0)).tag($0) }
+                        }.labelsHidden().frame(width: 174)
                     }
                 }
             } else {
-                section("低电量提醒") {
-                    setting("启用低电量通知", enabled: options.notices) { state.menu?.toggleNotifications() }
+                section(L("low")) {
+                    setting(L("notices.enable"), enabled: options.notices) { state.menu?.toggleNotifications() }
                     Divider()
-                    Label("电量降至 20% 或以下时提醒", systemImage: "battery.25percent")
+                    Label(L("threshold"), systemImage: "battery.25percent")
                         .font(.headline).foregroundStyle(Color.jade)
-                    hint("键盘和鼠标分别提醒。充电中或无法读取电量时不提醒。电量回升至 20% 以上或开始充电后，下次低电量时会再次提醒。")
+                    hint(L("low.hint"))
                 }
             }
-            section("权限管理") {
+            section(L("permissions")) {
                 if general {
-                    permission("输入监控", status: state.inputAllowed.map { $0 ? "已允许" : "未允许" } ?? "正在检查…",
+                    permission(L("input"), status: state.inputAllowed.map { $0 ? .allowed : .denied } ?? .checking,
                                link: AppInfo.input, hint: state.inputAllowed == true
-                                ? "直读需要访问设备接口。LogiBattery 不记录键鼠操作。"
-                                : "直读需要访问设备接口。请允许 LogiBattery，然后退出并重新打开应用。")
+                                ? L("input.allowed")
+                                : L("input.hint"))
                     Divider()
                 }
-                permission("通知", status: state.noticeStatus, link: AppInfo.notifications,
-                           hint: state.authorization == .denied ? "请在系统设置中允许 LogiBattery 发送低电量提醒。" :
-                            "用于发送低电量提醒。首次启用时，系统会请求通知权限。")
+                permission(L("notifications"), status: state.noticeStatus, link: AppInfo.notifications,
+                           hint: state.authorization == .denied ? L("notices.denied") :
+                            L("notices.hint"))
             }
         }.toggleStyle(.switch).font(.system(size: 14))
     }
@@ -59,17 +79,17 @@ struct SettingsView: View {
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             Text(title).font(.headline).foregroundStyle(.secondary).padding(.leading, 4)
-            VStack(alignment: .leading, spacing: 12, content: content)
-                .padding(.horizontal, 19).padding(.vertical, 16).modifier(Surface())
+            VStack(alignment: .leading, spacing: state.page == .general ? 8 : 12, content: content)
+                .padding(.horizontal, 19).padding(.vertical, state.page == .general ? 12 : 16).modifier(Surface())
         }
     }
-    private func permission(_ name: String, status: String, link: String, hint text: String) -> some View {
+    private func permission(_ name: String, status: PermissionState, link: String, hint text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(name)
-                Text(status).font(.callout).foregroundStyle(status == "已允许" ? Color.jade : .secondary)
+                Text(status.label).font(.callout).foregroundStyle(status == .allowed ? Color.jade : .secondary)
                 Spacer()
-                Button("打开系统设置…") { if let url = URL(string: link) { NSWorkspace.shared.open(url) } }
+                Button(L("settings.open")) { if let url = URL(string: link) { NSWorkspace.shared.open(url) } }
             }
             hint(text)
         }
@@ -82,17 +102,17 @@ struct AboutView: View {
             Spacer()
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 108, height: 108)
             Text("LogiBattery").font(.system(size: 28, weight: .bold))
-            Text("版本 \(AppInfo.version)（构建号 \(AppInfo.build)）").foregroundStyle(.secondary)
-            Text("在菜单栏随时查看罗技键盘和鼠标的电量。").font(.system(size: 14)).padding(.top, 7)
+            Text(L("build", AppInfo.version, AppInfo.build)).foregroundStyle(.secondary)
+            Text(L("about.body")).font(.system(size: 14)).padding(.top, 7)
             Link("github.com/songoku-coder/LogiBattery", destination: URL(string: AppInfo.project)!)
             Link(destination: URL(string: AppInfo.project + "/releases/latest")!) {
-                Label("查看最新版本", systemImage: "arrow.up.right.square")
+                Label(L("latest"), systemImage: "arrow.up.right.square")
             }.buttonStyle(.bordered).padding(.top, 4)
             Spacer()
             Divider()
-            Label("电量数据仅在本机处理，不记录键鼠操作，不在后台联网。", systemImage: "hand.raised")
+            Label(L("privacy"), systemImage: "hand.raised")
                 .font(.callout).foregroundStyle(.secondary).padding(.vertical, 7)
-            Button("退出 LogiBattery") { NSApp.terminate(nil) }.controlSize(.large)
+            Button(L("quit")) { NSApp.terminate(nil) }.controlSize(.large)
             Spacer()
         }.frame(maxWidth: .infinity)
     }

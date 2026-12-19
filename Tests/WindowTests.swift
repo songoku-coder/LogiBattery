@@ -5,6 +5,9 @@ import Synchronization
 
 // 所有设置只写入测试进程内存。
 final class TestPreferences: UserDefaults {
+    private var strings: [String: String] = [:]
+    override func string(forKey key: String) -> String? { strings[key] }
+    override func set(_ value: Any?, forKey key: String) { strings[key] = value as? String }
     private var values: [String: Int] = ["HIDPPEnabled": 1]
     override func integer(forKey key: String) -> Int { values[key] ?? 0 }
     override func bool(forKey key: String) -> Bool { integer(forKey: key) != 0 }
@@ -36,7 +39,12 @@ enum WindowTests {
         Task { @MainActor in
             try await Task.sleep(for: .milliseconds(650))
             if launchEvent == nil {
-                try await verify(menu)
+                if CommandLine.arguments.contains("--screenshots") {
+                    try await LanguageTests.screenshots(menu)
+                } else {
+                    try await verify(menu)
+                    try await LanguageTests.verify(menu)
+                }
                 print("PASS: visual tests")
                 NSApp.terminate(nil)
                 return
@@ -52,6 +60,7 @@ enum WindowTests {
             try await idle("closed")
             try await stress(menu)
             try await idle("after100")
+            try await LanguageTests.stress(menu)
             print("PASS: finished")
             NSApp.terminate(nil)
         }
@@ -103,16 +112,16 @@ enum WindowTests {
         precondition(NSApp.mainMenu!.performKeyEquivalent(with: shortcut))
         precondition(state.page == .general && state.inputAllowed == false)
         try await capture(window, "04-general")
-        let schedule = menu.testMenu.item(withTitle: "刷新间隔")!.submenu!
+        let schedule = menu.testMenu.item(withTitle: L("schedule"))!.submenu!
         schedule.performActionForItem(at: 2)
         precondition(state.options.interval == 10)
         state.menu?.setInterval(30)
         precondition(schedule.item(withTag: 30)?.state == .on && state.options.interval == 30)
         state.menu?.setInterval(5)
         for (title, key, toggle) in [
-            ("低电量通知", \Options.notices, menu.toggleNotifications),
-            ("启用 Bolt／蓝牙电量直读", \Options.direct, menu.toggleDirect),
-            ("登录时自动启动", \Options.login, menu.toggleLogin)
+            (L("notices"), \Options.notices, menu.toggleNotifications),
+            (L("direct"), \Options.direct, menu.toggleDirect),
+            (L("login"), \Options.login, menu.toggleLogin)
         ] {
             let index = menu.testMenu.indexOfItem(withTitle: title)
             menu.testMenu.performActionForItem(at: index)

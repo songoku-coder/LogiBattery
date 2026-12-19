@@ -26,16 +26,16 @@ struct BarRow: Equatable {
     }
 }
 extension DeviceRole {
-    var label: String { self == .keyboard ? "键盘" : "鼠标" }
+    @MainActor var label: String { self == .keyboard ? L("keyboard") : L("mouse") }
     var symbol: String { self == .keyboard ? "keyboard" : "magicmouse" }
 }
 extension Charge {
-    var label: String {
+    @MainActor var label: String {
         switch self {
-        case .charging: return "充电中"
-        case .full: return "已充满"
-        case .discharging: return "未充电"
-        case .unknown: return "未知"
+        case .charging: return L("charging")
+        case .full: return L("full")
+        case .discharging: return L("discharging")
+        case .unknown: return L("unknown")
         }
     }
 }
@@ -133,9 +133,15 @@ final class IconUpdates: Sendable {
         guard image.representations.count == scales.count else { return false }
         last = state
         button.image = image
-        let summary = rows.map { "\($0.role.label) \($0.value)\($0.tone == .charging ? "，充电中" : "")" }.joined(separator: "；")
+        describe(button, rows)
+        return true
+    }
+
+    func describe(_ button: NSButton, _ rows: [BarRow]) {
+        let summary = rows.map {
+            L($0.tone == .charging ? "tooltip.charging" : "tooltip.row", $0.role.label, $0.value)
+        }.joined(separator: L("tooltip.separator"))
         button.toolTip = summary
         button.setAccessibilityLabel(summary)
-        return true
     }
 }

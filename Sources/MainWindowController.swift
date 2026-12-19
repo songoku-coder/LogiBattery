@@ -4,7 +4,15 @@ import UserNotifications
 import Carbon
 
 enum Page: String, CaseIterable {
-    case overview = "设备概览", notices = "通知设置", general = "通用设置", about = "关于"
+    case overview, notices, general, about
+    @MainActor var title: String {
+        switch self {
+        case .overview: L("page.overview")
+        case .notices: L("page.notices")
+        case .general: L("page.general")
+        case .about: L("page.about")
+        }
+    }
     var symbol: String {
         switch self {
         case .overview: "square.grid.2x2"
@@ -54,12 +62,15 @@ struct Snapshot: Equatable {
     var options: Options
     var inputAllowed: Bool?
     var authorization: UNAuthorizationStatus?
-    var noticeStatus: String {
+    var languageBinding: Binding<AppLanguage> {
+        Binding(get: { Language.shared.selection }, set: { [weak self] in self?.menu?.selectLanguage($0) })
+    }
+    var noticeStatus: PermissionState {
         switch authorization {
-        case .authorized, .provisional, .ephemeral: "已允许"
-        case .denied: "未允许"
-        case .notDetermined: "尚未请求"
-        default: "正在检查…"
+        case .authorized, .provisional, .ephemeral: .allowed
+        case .denied: .denied
+        case .notDetermined: .pending
+        default: .checking
         }
     }
     init(menu: BatteryMenu, snapshot: Snapshot, options: Options) {
@@ -143,7 +154,7 @@ struct WindowContent: View {
                     Button { state.select(page) } label: {
                         HStack(spacing: 11) {
                             Image(systemName: page.symbol).font(.system(size: 16)).frame(width: 20)
-                            Text(page.rawValue).font(.system(size: 14, weight: selected ? .semibold : .regular))
+                            Text(page.title).font(.system(size: 14, weight: selected ? .semibold : .regular))
                             Spacer()
                         }.padding(.horizontal, 14).frame(height: 39)
                             .foregroundStyle(selected ? Color.jade : .primary)
@@ -153,9 +164,9 @@ struct WindowContent: View {
                 }
                 Spacer()
                 #if WINDOW_TESTS
-                Text("模拟数据").foregroundStyle(.orange).font(.caption.bold())
+                Text(L("fixture")).foregroundStyle(.orange).font(.caption.bold())
                 #endif
-                Text("版本 " + AppInfo.version).foregroundStyle(.secondary).font(.callout).padding(.bottom, 23)
+                Text(L("version", AppInfo.version)).foregroundStyle(.secondary).font(.callout).padding(.bottom, 23)
             }.padding(.horizontal, 13).frame(width: 192).background(SidebarMaterial())
             Divider()
             Group {
@@ -167,6 +178,6 @@ struct WindowContent: View {
             }.padding(.horizontal, 30).padding(.top, 38).padding(.bottom, 25)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .background(Color(nsColor: .windowBackgroundColor))
-        }.ignoresSafeArea().tint(.jade)
+        }.ignoresSafeArea().tint(.jade).environment(\.locale, Language.shared.locale)
     }
 }

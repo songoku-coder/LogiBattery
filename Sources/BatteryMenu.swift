@@ -35,7 +35,10 @@ final class CancelFlag: @unchecked Sendable {
     private var alertsSent = Set<DeviceRole>()
     private var observation: NSKeyValueObservation?
     private var readings: [Reading] = []
-    private var hardwareSummary: String?
+    private var hardwareSummary: HardwareDiagnostic?
+    private let languages = NSMenu()
+    private var titles: [(NSMenuItem, String)] = []
+    private var headings: [NSMenuItem] = []
     private lazy var notifications = UNUserNotificationCenter.current()
     private(set) var mainWindow: MainWindowController?
     private var permissionCheck: Task<Void, Never>?
@@ -74,6 +77,7 @@ final class CancelFlag: @unchecked Sendable {
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationDidBecomeActive(_ notification: Notification) {
+        systemLanguageChanged()
         guard mainWindow != nil else { return }
         updateSettingsMenu()
         checkPermissions()
@@ -122,39 +126,50 @@ final class CancelFlag: @unchecked Sendable {
             iconUpdates.request { [weak self] in self?.renderIcon() }
         }
         #endif
+        Language.shared.load(preferences)
+        NotificationCenter.default.addObserver(self, selector: #selector(localeChanged(_:)),
+                                               name: NSLocale.currentLocaleDidChangeNotification, object: nil)
         let appMenu = NSMenu()
-        action("设置…", #selector(settings), in: appMenu, key: ",")
-        action("关闭窗口", #selector(closeWindow), in: appMenu, key: "w")
-        action("退出 LogiBattery", #selector(quit), in: appMenu, key: "q")
+        action("settings", #selector(settings), in: appMenu, key: ",")
+        action("window.close", #selector(closeWindow), in: appMenu, key: "w")
+        action("quit", #selector(quit), in: appMenu, key: "q")
         let bar = NSMenu()
         bar.addItem(withTitle: "LogiBattery", action: nil, keyEquivalent: "").submenu = appMenu
         NSApp.mainMenu = bar
         menu.delegate = self
         menu.autoenablesItems = false
-        action("打开 LogiBattery", #selector(openWindow), in: menu)
+        action("window.open", #selector(openWindow), in: menu)
         menu.addItem(.separator())
         for role in DeviceRole.allCases {
-            disabled(role.label, in: menu)
-            details.append(["设备", "电量", "连接", "充电"].map { disabled($0 + "：--", in: menu) })
+            headings.append(disabled(role.label, in: menu))
+            details.append((0..<4).map { _ in disabled("", in: menu) })
             menu.addItem(.separator())
         }
-        timeItem = disabled("最后更新：--", in: menu)
-        statusItem = disabled("尚未刷新", in: menu)
-        refreshItem = action("立即刷新", #selector(refresh), in: menu, key: "r")
+        timeItem = disabled("", in: menu)
+        statusItem = disabled("", in: menu)
+        refreshItem = action("refresh", #selector(refresh), in: menu, key: "r")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
         for value in Self.configuredIntervals {
-            action("\(value) 分钟", #selector(changeInterval(_:)), in: submenu).tag = value
+            let row = submenu.addItem(withTitle: "", action: #selector(changeInterval(_:)), keyEquivalent: "")
+            row.target = self
+            row.tag = value
         }
         intervals = submenu
-        let schedule = menu.addItem(withTitle: "刷新间隔", action: nil, keyEquivalent: "")
-        schedule.submenu = submenu
-        notificationsItem = action("低电量通知", #selector(toggleNotifications), in: menu)
-        directItem = action("启用 Bolt／蓝牙电量直读", #selector(toggleDirect), in: menu)
-        loginItem = action("登录时自动启动", #selector(toggleLogin), in: menu)
+        submenuItem("schedule", submenu)
+        languages.autoenablesItems = false
+        for language in AppLanguage.allCases {
+            let row = languages.addItem(withTitle: language.title, action: #selector(changeLanguage(_:)), keyEquivalent: "")
+            row.target = self
+            row.representedObject = language.rawValue
+        }
+        submenuItem("language", languages)
+        notificationsItem = action("notices", #selector(toggleNotifications), in: menu)
+        directItem = action("direct", #selector(toggleDirect), in: menu)
+        loginItem = action("login", #selector(toggleLogin), in: menu)
         menu.addItem(.separator())
-        action("关于 LogiBattery", #selector(about), in: menu)
-        action("退出 LogiBattery", #selector(quit), in: menu, key: "q")
+        action("about", #selector(about), in: menu)
+        action("quit", #selector(quit), in: menu, key: "q")
         #if !WINDOW_TESTS
         let nc = NSWorkspace.shared.notificationCenter
         nc.addObserver(self, selector: #selector(willSleep(_:)), name: NSWorkspace.willSleepNotification, object: nil)
@@ -164,6 +179,7 @@ final class CancelFlag: @unchecked Sendable {
         NotificationCenter.default.addObserver(self, selector: #selector(didChangeScreen(_:)), name: NSColor.systemColorsDidChangeNotification, object: nil)
         #endif
         updateSettingsMenu()
+        updateTitles()
         render()
         scheduleTimer()
         refresh()
@@ -175,7 +191,7 @@ final class CancelFlag: @unchecked Sendable {
         if !AppInfo.isLogin(event),
            !CommandLine.arguments.contains("--smoke-test") { openWindow() }
         #if WINDOW_TESTS
-        WindowTests.start(self)
+        if !CommandLine.arguments.contains("--smoke-test") { WindowTests.start(self) }
         #endif
     }
     @objc private func closeWindow() { mainWindow?.window?.performClose(nil) }
@@ -185,10 +201,53 @@ final class CancelFlag: @unchecked Sendable {
         row.isEnabled = false
         return row
     }
-    @discardableResult private func action(_ title: String, _ selector: Selector, in target: NSMenu, key: String = "") -> NSMenuItem {
-        let row = target.addItem(withTitle: title, action: selector, keyEquivalent: key)
+    @discardableResult private func action(_ titleKey: String, _ selector: Selector, in target: NSMenu, key: String = "") -> NSMenuItem {
+        let row = target.addItem(withTitle: L(titleKey), action: selector, keyEquivalent: key)
+        titles.append((row, titleKey))
         row.target = self
         return row
+    }
+
+    private func submenuItem(_ key: String, _ submenu: NSMenu) {
+        let row = menu.addItem(withTitle: L(key), action: nil, keyEquivalent: "")
+        row.submenu = submenu
+        titles.append((row, key))
+    }
+
+    private func updateTitles() {
+        for (row, key) in titles { row.title = L(key) }
+        for (row, role) in zip(headings, DeviceRole.allCases) { row.title = role.label }
+        for row in intervals.items { row.title = Language.shared.minutes(row.tag) }
+        for (row, language) in zip(languages.items, AppLanguage.allCases) {
+            row.title = language.title
+            row.state = Language.shared.selection == language ? .on : .off
+        }
+    }
+
+    @objc private func changeLanguage(_ sender: NSMenuItem) {
+        guard let code = sender.representedObject as? String, let choice = AppLanguage(rawValue: code) else { return }
+        selectLanguage(choice)
+    }
+
+    func selectLanguage(_ choice: AppLanguage) {
+        guard !closing, Language.shared.select(choice) else { return }
+        relocalize()
+    }
+
+    @objc nonisolated private func localeChanged(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in self?.systemLanguageChanged() }
+    }
+
+    private func systemLanguageChanged() {
+        guard !closing, Language.shared.resolve() else { return }
+        relocalize()
+    }
+
+    private func relocalize() {
+        updateTitles()
+        renderText(rows)
+        if let button = item?.button { icon.describe(button, rows) }
+        publish()
     }
 
     private func scheduleTimer() {
@@ -207,21 +266,21 @@ final class CancelFlag: @unchecked Sendable {
         let token = CancelFlag()
         task = token
         refreshItem.isEnabled = false
-        statusItem.title = "正在刷新…"
+        statusItem.title = L("refresh.progress")
         publish()
         worker.async { [weak self] in
             #if WINDOW_TESTS
             let found = WindowTests.read(token)
-            let summary: String? = nil
+            let summary: HardwareDiagnostic? = nil
             #else
-            var diagnostic: String?
+            var diagnostic: HardwareDiagnostic?
             let found = BatterySource.read(report: { diagnostic = $0 }, cancelled: token.isCancelled)
             let summary = diagnostic
             #endif
             DispatchQueue.main.async { [weak self] in self?.finish(token: token, found: found, summary: summary) }
         }
     }
-    private func finish(token: CancelFlag, found: [Reading], summary: String?) {
+    private func finish(token: CancelFlag, found: [Reading], summary: HardwareDiagnostic?) {
         guard task === token else { return }
         task = nil
         guard !closing else { return }
@@ -252,21 +311,29 @@ final class CancelFlag: @unchecked Sendable {
     private func render() {
         let rows = self.rows
         renderIcon(rows)
+        renderText(rows)
+    }
+
+    private func renderText(_ rows: [BarRow]) {
         for (index, role) in DeviceRole.allCases.enumerated() {
             let value = readings.first { $0.role == role }
             let row = rows[index]
-            details[index][0].title = "设备：\(value?.name ?? "未检测到")"
-            details[index][1].title = "电量：\(row.value)"
-            details[index][2].title = "连接：\(value?.transport ?? "--")"
-            details[index][3].title = "充电：\(value?.charge.label ?? "--")"
+            details[index][0].title = L("menu.device", value?.name ?? L("missing"))
+            details[index][1].title = L("menu.battery", row.value)
+            details[index][2].title = L("menu.connection", value?.connection ?? "--")
+            details[index][3].title = L("menu.charge", value?.charge.label ?? "--")
         }
-        timeItem.title = "最后更新：" + (refreshAt?.formatted(date: .omitted, time: .standard) ?? "--")
-        if let hardwareSummary {
-            statusItem.title = hardwareSummary
+        timeItem.title = L("updated", Language.shared.time(refreshAt))
+        if sleeping {
+            statusItem.title = L("sleep")
+        } else if task != nil {
+            statusItem.title = L("refresh.progress")
+        } else if let hardwareSummary {
+            statusItem.title = hardwareSummary.label
         } else if readings.isEmpty && !preferences.bool(forKey: "HIDPPEnabled") {
-            statusItem.title = "未读到键鼠；Bolt 需启用电量直读"
+            statusItem.title = L("diag.direct")
         } else {
-            statusItem.title = readings.isEmpty ? "未检测到可读的 Logitech 键鼠" : "仅显示可验证的读数"
+            statusItem.title = readings.isEmpty ? L("diag.missing") : L("diag.verified")
         }
     }
 
@@ -278,7 +345,6 @@ final class CancelFlag: @unchecked Sendable {
         refreshItem?.isEnabled = false
         readings = []
         render()
-        statusItem?.title = "系统休眠，已暂停刷新"
         publish()
     }
     @objc private func didWake(_ n: Notification) {
@@ -321,8 +387,9 @@ final class CancelFlag: @unchecked Sendable {
             preferences.set(false, forKey: "HIDPPEnabled")
         } else if !CGPreflightListenEventAccess() {
             let alert = NSAlert()
-            alert.messageText = "电量直读尚未获得输入监控权限"
-            alert.informativeText = "Bolt 接收器或部分蓝牙设备的电量需要通过 Logitech 厂商接口读取。请在「系统设置 → 隐私与安全性 → 输入监控」添加并允许 LogiBattery，再退出、重新打开并勾选此项。App 不会监听或记录按键，也不会修改配对。"
+            alert.messageText = L("alert.input")
+            alert.informativeText = L("alert.body")
+            alert.addButton(withTitle: L("ok"))
             alert.runModal()
             return
         } else {
@@ -342,8 +409,10 @@ final class CancelFlag: @unchecked Sendable {
             else { try service.register() }
         } catch {
             let sheet = NSAlert()
-            sheet.messageText = "无法修改登录启动"
-            sheet.informativeText = error.localizedDescription
+            sheet.messageText = L("alert.login")
+            let detail = error as NSError
+            sheet.informativeText = L("alert.login.body", detail.domain, detail.code)
+            sheet.addButton(withTitle: L("ok"))
             sheet.runModal()
         }
         #endif
@@ -382,8 +451,9 @@ final class CancelFlag: @unchecked Sendable {
             if percent > 20 || reading.charge == .charging { alertsSent.remove(reading.role); continue }
             guard alertsSent.insert(reading.role).inserted else { continue }
             let notice = UNMutableNotificationContent()
-            notice.title = "\(reading.name) 电量偏低"
-            notice.body = "\(reading.role.label) 剩余 \(percent)%"
+            let text = Language.shared.lowBattery(reading, percent: percent)
+            notice.title = text.title
+            notice.body = text.body
             notifications.add(UNNotificationRequest(identifier: "low." + reading.role.rawValue, content: notice, trigger: nil))
         }
         #endif
@@ -403,7 +473,7 @@ final class CancelFlag: @unchecked Sendable {
     }
 }
 extension BatteryMenu: NSMenuDelegate {
-    func menuWillOpen(_ menu: NSMenu) { updateSettingsMenu() }
+    func menuWillOpen(_ menu: NSMenu) { systemLanguageChanged(); updateSettingsMenu() }
 }
 
 
