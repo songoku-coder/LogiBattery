@@ -4,8 +4,13 @@ import Darwin
 final class SessionLock {
     private let fd: Int32
     init?() {
+        #if WINDOW_TESTS
+        let prefix = "local.sun.logibattery.windowTests."
+        #else
+        let prefix = "local.sun.logibattery."
+        #endif
         let path = FileManager.default.temporaryDirectory
-            .appendingPathComponent("local.sun.logibattery." + String(getuid()) + ".lock").path
+            .appendingPathComponent(prefix + String(getuid()) + ".lock").path
         let f = Darwin.open(path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard f >= 0 else { return nil }
         guard flock(f, LOCK_EX | LOCK_NB) == 0 else { Darwin.close(f); return nil }
