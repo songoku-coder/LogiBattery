@@ -28,11 +28,11 @@ final class CancelFlag: @unchecked Sendable {
     private var task: CancelFlag?
     private var sleeping = false
     private var closing = false
-    private var refreshAfterWake = false
+    private var refreshPending = false
     private let icon = BarIcon()
     private let iconUpdates = IconUpdates()
     private var refreshAt: Date?
-    private var alertsSent = Set<DeviceRole>()
+    private var alertsSent: [DeviceRole: UUID] = [:]
     private var observation: NSKeyValueObservation?
     private var readings: [Reading] = []
     private var hardwareSummary: HardwareDiagnostic?
@@ -216,6 +216,7 @@ final class CancelFlag: @unchecked Sendable {
 
     private func updateTitles() {
         for (row, key) in titles { row.title = L(key) }
+        updateLoginItem()
         for (row, role) in zip(headings, DeviceRole.allCases) { row.title = role.label }
         for row in intervals.items { row.title = Language.shared.minutes(row.tag) }
         for (row, language) in zip(languages.items, AppLanguage.allCases) {
@@ -264,6 +265,7 @@ final class CancelFlag: @unchecked Sendable {
     @objc func refresh() {
         guard task == nil, !sleeping, !closing else { return }
         let token = CancelFlag()
+        let direct = options.direct
         task = token
         refreshItem.isEnabled = false
         statusItem.title = L("refresh.progress")
@@ -274,7 +276,7 @@ final class CancelFlag: @unchecked Sendable {
             let summary: HardwareDiagnostic? = nil
             #else
             var diagnostic: HardwareDiagnostic?
-            let found = BatterySource.read(report: { diagnostic = $0 }, cancelled: token.isCancelled)
+            let found = BatterySource.read(allowDirect: direct, report: { diagnostic = $0 }, cancelled: { token.isCancelled() })
             let summary = diagnostic
             #endif
             DispatchQueue.main.async { [weak self] in self?.finish(token: token, found: found, summary: summary) }
@@ -293,7 +295,7 @@ final class CancelFlag: @unchecked Sendable {
             publish()
             notifyLow()
         }
-        if refreshAfterWake && !sleeping { refreshAfterWake = false; refresh() }
+        if refreshPending && !sleeping { refreshPending = false; refresh() }
     }
     private var rows: [BarRow] {
         DeviceRole.allCases.map { role in BarRow.make(role, reading: readings.first { $0.role == role }) }
@@ -339,7 +341,7 @@ final class CancelFlag: @unchecked Sendable {
 
     @objc private func willSleep(_ n: Notification) {
         sleeping = true
-        refreshAfterWake = false
+        refreshPending = false
         timer?.invalidate(); timer = nil
         task?.cancel()
         refreshItem?.isEnabled = false
@@ -348,9 +350,10 @@ final class CancelFlag: @unchecked Sendable {
         publish()
     }
     @objc private func didWake(_ n: Notification) {
+        guard sleeping, !closing else { return }
         sleeping = false
         scheduleTimer()
-        if task != nil { refreshAfterWake = true } else { refresh() }
+        if task != nil { refreshPending = true } else { refresh() }
     }
     @objc private func didChangeScreen(_ n: Notification) {
         iconUpdates.request { [weak self] in self?.renderIcon() }
@@ -372,12 +375,16 @@ final class CancelFlag: @unchecked Sendable {
         #else
         let login = SMAppService.mainApp.status
         #endif
-        loginItem.state = login == .enabled ? .on : .off
         notificationsItem.state = useNotifications ? .on : .off
         directItem.state = preferences.bool(forKey: "HIDPPEnabled") ? .on : .off
         options = Options(interval: interval, direct: directItem.state == .on, notices: useNotifications,
                           login: login == .enabled, approval: login == .requiresApproval)
+        updateLoginItem()
         if let state = mainWindow?.state, state.options != options { state.options = options }
+    }
+    private func updateLoginItem() {
+        loginItem.state = options.login || options.approval ? .on : .off
+        loginItem.title = options.approval ? L("login.pending") : L("login")
     }
     @objc func toggleDirect() {
         #if WINDOW_TESTS
@@ -396,8 +403,21 @@ final class CancelFlag: @unchecked Sendable {
             preferences.set(true, forKey: "HIDPPEnabled")
         }
         #endif
+        // 即使旧结果已经在主队列待处理，finish 也必须丢弃它。
+        task?.cancel()
+        if !preferences.bool(forKey: "HIDPPEnabled"),
+           hardwareSummary != nil || readings.contains(where: { $0.isDirect }) {
+            readings.removeAll { $0.isDirect }
+            hardwareSummary = nil
+            render()
+        }
         updateSettingsMenu()
-        refresh()
+        if task != nil {
+            refreshPending = !sleeping
+            publish()
+        } else {
+            refresh()
+        }
     }
     @objc func toggleLogin() {
         #if WINDOW_TESTS
@@ -447,14 +467,28 @@ final class CancelFlag: @unchecked Sendable {
         #if !WINDOW_TESTS
         guard useNotifications else { return }
         for reading in readings {
-            guard let percent = reading.percent, (0...100).contains(percent) else { continue }
-            if percent > 20 || reading.charge == .charging { alertsSent.remove(reading.role); continue }
-            guard alertsSent.insert(reading.role).inserted else { continue }
+            let role = reading.role
+            if reading.charge == .charging || reading.charge == .full {
+                alertsSent[role] = nil
+                continue
+            }
+            guard let percent = BatterySource.percentage(reading.percent) else { continue }
+            if percent > 20 { alertsSent[role] = nil; continue }
+            guard alertsSent[role] == nil else { continue }
+            let attempt = UUID()
+            alertsSent[role] = attempt
             let notice = UNMutableNotificationContent()
             let text = Language.shared.lowBattery(reading, percent: percent)
             notice.title = text.title
             notice.body = text.body
-            notifications.add(UNNotificationRequest(identifier: "low." + reading.role.rawValue, content: notice, trigger: nil))
+            notifications.add(UNNotificationRequest(identifier: "low." + reading.role.rawValue, content: notice, trigger: nil)) { [weak self] error in
+                guard error != nil else { return }
+                // 只撤销本次失败的标记，不能覆盖新一轮低电量提醒。
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.alertsSent[role] == attempt else { return }
+                    self.alertsSent[role] = nil
+                }
+            }
         }
         #endif
     }

@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import IOKit.hid
 import OSLog
+import Synchronization
 
 enum DeviceRole: String, CaseIterable, Sendable {
     case keyboard, mouse
@@ -17,6 +18,7 @@ struct Reading: Equatable, Sendable {
     let transport: String
     let percent: Int?
     let charge: Charge
+    var isDirect = false
 }
 
 enum BatterySource {
@@ -46,7 +48,7 @@ enum BatterySource {
         return percentage(value)
     }
 
-    static func read(allowDirect: Bool = true, report: (HardwareDiagnostic) -> Void = { _ in }, cancelled: () -> Bool) -> [Reading] {
+    static func read(allowDirect: Bool = true, report: (HardwareDiagnostic) -> Void = { _ in }, cancelled: @escaping @Sendable () -> Bool) -> [Reading] {
         guard !cancelled() else { return [] }
         let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         // Enumeration only; the manager is never opened or registered for input events.
@@ -61,36 +63,53 @@ enum BatterySource {
             if ($0.charge == .unknown) != ($1.charge == .unknown) { return $0.charge != .unknown }
             return ($0.name, $0.transportSortKey, -$0.reportSize) < ($1.name, $1.transportSortKey, -$1.reportSize)
         }
-        let deadline = ProcessInfo.processInfo.systemUptime + 3.4
+        let native = DeviceRole.allCases.compactMap { role in
+            candidates.first { $0.role == role }?.reading
+        }
+        guard !cancelled() else { return [] }
+        guard direct, native.compactMap(\.percent).count < DeviceRole.allCases.count else { return native }
+
+        // 仅隔离直读。原生枚举、结果发布和下一次刷新仍由原串行队列管理。
+        let session = HIDSession(native: native)
+        let snapshot = session.run {
+            withExtendedLifetime(manager) {
+                readDirect(candidates, devices: devices, session: session, cancelled: cancelled)
+            }
+        }
+        guard !cancelled() else { return [] }
+        if let summary = snapshot.summary {
+            report(summary)
+            Logger(subsystem: "local.sun.logibattery", category: "Bolt").notice("\(String(describing: summary), privacy: .public)")
+        }
+        return snapshot.readings
+    }
+
+    private static func readDirect(_ candidates: [Candidate], devices: Set<IOHIDDevice>,
+                                   session: HIDSession, cancelled: () -> Bool) {
+        let deadline = session.deadline
+        guard !cancelled(), ProcessInfo.processInfo.systemUptime < deadline else { return }
         var results: [Reading] = DeviceRole.allCases.compactMap { role in
             guard !cancelled() else { return nil }
             let matches = candidates.filter { $0.role == role }
             guard let first = matches.first else { return nil }
             if first.percent != nil { return first.reading }
-            if direct {
-                // Use only the best candidate interface; never cycle through devices while they sleep.
-                if let vendor = matches.first(where: { $0.bluetooth && $0.vendorInterface && $0.reportSize >= 20 }),
-                   let data = HIDPPReader(vendor.device, deadline: deadline).read(cancelled: cancelled),
-                   !cancelled() {
-                    return Reading(role: role, name: vendor.name, transport: vendor.transport,
-                                   percent: data.percent, charge: data.charge == .unknown ? vendor.charge : data.charge)
-                }
+            // 只查最匹配的厂商接口，避免轮询休眠设备。
+            if let vendor = matches.first(where: { $0.bluetooth && $0.vendorInterface && $0.reportSize >= 20 }),
+               let data = HIDPPReader(vendor.device, deadline: deadline).read(cancelled: cancelled),
+               !cancelled() {
+                return Reading(role: role, name: vendor.name, transport: vendor.transport,
+                               percent: data.percent, charge: data.charge == .unknown ? vendor.charge : data.charge, isDirect: true)
             }
             return first.reading
         }
         let missing = Set(DeviceRole.allCases.filter { role in !results.contains { $0.role == role && $0.percent != nil } })
         // Both active transports require the same explicit app opt-in and existing macOS permission.
-        if direct, !missing.isEmpty, !cancelled(),
+        session.save(results)
+        if !missing.isEmpty, !cancelled(), ProcessInfo.processInfo.systemUptime < deadline,
            let receiver = devices.filter(BoltBatteryProtocol.isVendorInterface)
             .min(by: { (usbLocation($0) ?? 0) < (usbLocation($1) ?? 0) }) {
             let reader = HIDPPReader(receiver, deadline: deadline)
-            let bolt = reader.readBolt(wanted: missing, cancelled: cancelled)
-            if !cancelled() {
-                let summary = reader.boltSummary
-                report(summary)
-                Logger(subsystem: "local.sun.logibattery", category: "Bolt").notice("\(String(describing: summary), privacy: .public)")
-            }
-            for reading in bolt {
+            reader.readBolt(wanted: missing, cancelled: cancelled) { reading in
                 if let i = results.firstIndex(where: { $0.role == reading.role }),
                    results[i].percent == nil {
                     if reading.percent != nil || (results[i].charge == .unknown && reading.charge != .unknown) {
@@ -99,9 +118,12 @@ enum BatterySource {
                 } else if !results.contains(where: { $0.role == reading.role }) {
                     results.append(reading)
                 }
+                // 后续槽位若阻塞，仍保留预算内已取得的有效结果。
+                session.save(results)
             }
+            guard !cancelled() else { return }
+            session.save(results, summary: reader.boltSummary)
         }
-        return cancelled() ? [] : results
     }
 
     private static func usbLocation(_ device: IOHIDDevice) -> Int? {
@@ -246,6 +268,38 @@ enum BoltBatteryProtocol {
     }
 }
 
+// 同步 IOKit 调用没有取消句柄。超时只结束上层等待，不跨线程关闭仍在使用的设备。
+// 直到原调用完成并释放回调和设备前，后续刷新只返回原生读数，不排队、不创建新工作线程。
+private final class HIDSession: Sendable {
+    private static let slot = DispatchSemaphore(value: 1)
+    private static let io = DispatchQueue(label: "local.sun.logibattery.hid", qos: .utility)
+    private static let budget = 3.4
+    private let limit = DispatchTime.now() + budget
+    let deadline = ProcessInfo.processInfo.systemUptime + budget
+    typealias Snapshot = (readings: [Reading], summary: HardwareDiagnostic?)
+    private let snapshot: Mutex<Snapshot>
+
+    init(native: [Reading]) { snapshot = Mutex((native, nil)) }
+
+    func save(_ readings: [Reading], summary: HardwareDiagnostic? = nil) {
+        snapshot.withLock { value in
+            if DispatchTime.now() < limit { value = (readings, summary) }
+        }
+    }
+
+    func run(_ body: @escaping () -> Void) -> Snapshot {
+        if Self.slot.wait(timeout: .now()) == .success {
+            let work = DispatchWorkItem {
+                defer { Self.slot.signal() }
+                autoreleasepool { body() }
+            }
+            Self.io.async(execute: work)
+            _ = work.wait(timeout: limit)
+        }
+        return snapshot.withLock { $0 }
+    }
+}
+
 private final class HIDPPReader {
     private let device: IOHIDDevice
     private let deadline: TimeInterval
@@ -253,7 +307,8 @@ private final class HIDPPReader {
     private let bytes = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
     private var pending: (([UInt8]) -> [UInt8]?)?
     private var reply: [UInt8]?
-    private var nextID: UInt8 = 9
+    // 跨会话继续轮换软件 ID，避免下一轮同一命令立即复用上一轮的标识。
+    private static let nextID = Mutex<UInt8>(9)
     private var vendorReplies = 0
     private var acceptedReplies = 0
     private var waitFailures = 0
@@ -294,6 +349,7 @@ private final class HIDPPReader {
 
     private func transact(_ packet: [UInt8], match: @escaping ([UInt8]) -> [UInt8]?, wait: Double = 0.30, cancelled: () -> Bool) -> [UInt8]? {
         guard !cancelled(), ProcessInfo.processInfo.systemUptime < deadline else { return nil }
+        let limit = min(deadline, ProcessInfo.processInfo.systemUptime + wait)
         pending = match
         reply = nil
         defer { pending = nil }
@@ -301,22 +357,27 @@ private final class HIDPPReader {
             IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, CFIndex(packet[0]), $0.baseAddress!, $0.count)
         }
         guard result == kIOReturnSuccess else { writeFailures += 1; return nil }
-        let limit = min(deadline, ProcessInfo.processInfo.systemUptime + wait)
         while !cancelled() && reply == nil {
             let remaining = limit - ProcessInfo.processInfo.systemUptime
             guard remaining > 0 else { break }
             if CFRunLoopRunInMode(mode, min(0.05, remaining), true) == .finished { break }
         }
-        if reply == nil && !cancelled() { waitFailures += 1 }
-        return cancelled() ? nil : reply
+        guard !cancelled() else { return nil }
+        guard let reply, ProcessInfo.processInfo.systemUptime < limit else {
+            waitFailures += 1
+            return nil
+        }
+        return reply
     }
 
     private func featureRequest(address: UInt8, index: UInt8, function: UInt8, parameters: [UInt8],
                                 cancelled: () -> Bool) -> [UInt8]? {
         let boltSlot = (1...6).contains(address)
         func send(short: Bool, wait: Double) -> [UInt8]? {
-            let id = nextID
-            nextID = nextID == 15 ? 9 : nextID + 1
+            let id = Self.nextID.withLock { next in
+                defer { next = next == 15 ? 9 : next + 1 }
+                return next
+            }
             let command = function | id
             let packet = HIDBatteryProtocol.featurePacket(short: short, address: address, index: index,
                                                           command: command, parameters: parameters)
@@ -340,6 +401,8 @@ private final class HIDPPReader {
         let opened = IOHIDDeviceOpen(device, IOOptionBits(kIOHIDOptionsTypeNone))
         openStatus = opened
         guard opened == kIOReturnSuccess else { return nil }
+        defer { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
+        guard !cancelled(), ProcessInfo.processInfo.systemUptime < deadline else { return nil }
         IOHIDDeviceRegisterInputReportCallback(device, bytes, 64, { context, result, _, kind, id, bytes, count in
             guard let context, result == kIOReturnSuccess, kind == kIOHIDReportTypeInput else { return }
             Unmanaged<HIDPPReader>.fromOpaque(context).takeUnretainedValue().receive(id, bytes, count)
@@ -348,7 +411,6 @@ private final class HIDPPReader {
         defer {
             IOHIDDeviceUnscheduleFromRunLoop(device, loop, mode.rawValue)
             IOHIDDeviceRegisterInputReportCallback(device, bytes, 64, nil, nil)
-            IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone))
         }
         return read()
     }
@@ -368,18 +430,35 @@ private final class HIDPPReader {
         withDevice(cancelled: cancelled) { unified(address: 0xff, cancelled: cancelled) } ?? nil
     }
 
-    func readBolt(wanted: Set<DeviceRole>, cancelled: () -> Bool) -> [Reading] {
-        guard BoltBatteryProtocol.isVendorInterface(device) else { return [] }
-        return withDevice(cancelled: cancelled) {
+    // 只在内存保留搜索顺序，不缓存读数或设备标识。每次仍核实名称及类型。
+    private struct SlotOrder {
+        var preferred: [DeviceRole: UInt8] = [:]
+        var start: UInt8 = 1
+    }
+    private static let order = Mutex(SlotOrder())
+
+    func readBolt(wanted: Set<DeviceRole>, cancelled: () -> Bool, accept: (Reading) -> Void) {
+        guard BoltBatteryProtocol.isVendorInterface(device) else { return }
+        _ = withDevice(cancelled: cancelled) {
             func register(_ operation: UInt8, _ address: UInt8, _ parameters: [UInt8], echo: [UInt8]) -> [UInt8]? {
                 var packet: [UInt8] = [0x10, 0xff, operation, address] + parameters
                 packet += Array(repeating: 0, count: 7 - packet.count)
                 return transact(packet, match: { BoltBatteryProtocol.receiverReply($0, operation: operation, register: address, echo: echo) },
                                 wait: 0.18, cancelled: cancelled)
             }
-            var slots: [(UInt8, String, DeviceRole)] = []
-            for slot: UInt8 in 1...6 {
-                if cancelled() || ProcessInfo.processInfo.systemUptime >= deadline { break }
+            var order = Self.order.withLock { $0 }
+            let priority = DeviceRole.allCases.filter(wanted.contains).compactMap { order.preferred[$0] }
+            let rest = (UInt8(0)..<6).map { (order.start - 1 + $0) % 6 + 1 }
+            var remaining = wanted
+            defer {
+                if !cancelled(), ProcessInfo.processInfo.systemUptime < deadline { order.start = 1 }
+                Self.order.withLock { $0 = order }
+            }
+            for slot in priority + rest.filter({ !priority.contains($0) }) {
+                guard !remaining.isEmpty, !cancelled(), ProcessInfo.processInfo.systemUptime < deadline else { break }
+                // 上一轮若耗尽预算，下轮从后续槽位继续，避免前面的离线设备长期挡住后面的设备。
+                order.start = slot % 6 + 1
+                order.preferred = order.preferred.filter { $0.value != slot }
                 let subregister = 0x60 + slot
                 guard let first = register(0x83, 0xb5, [subregister, 1], echo: [subregister, 1]),
                       let length = BoltBatteryProtocol.nameLength(first) else { continue }
@@ -388,21 +467,17 @@ private final class HIDPPReader {
                 let abbreviated = length > 13 ? leadingName.map { $0 + "…" } : nil
                 guard let name = BoltBatteryProtocol.name(first, continuation: extra) ?? abbreviated,
                       !name.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
-                      let role = BatterySource.classify(name, page: nil, usage: nil), wanted.contains(role) else { continue }
-                slots.append((slot, name, role))
-                if Set(slots.map { $0.2 }) == wanted { break }
+                      let role = BatterySource.classify(name, page: nil, usage: nil), remaining.contains(role) else { continue }
+                namedSlots += 1
+                guard let battery = unified(address: slot, cancelled: cancelled), !cancelled() else { continue }
+                if battery.percent != nil {
+                    preciseReadings += 1
+                    remaining.remove(role)
+                    order.preferred[role] = slot
+                }
+                accept(Reading(role: role, name: name, transport: "Logi Bolt", percent: battery.percent,
+                               charge: battery.charge, isDirect: true))
             }
-            namedSlots = slots.count
-            var results: [Reading] = []
-            for (slot, name, role) in slots {
-                if cancelled() || ProcessInfo.processInfo.systemUptime >= deadline { break }
-                guard !results.contains(where: { $0.role == role }),
-                      let battery = unified(address: slot, cancelled: cancelled) else { continue }
-                results.append(Reading(role: role, name: name, transport: "Logi Bolt", percent: battery.percent,
-                                       charge: battery.charge))
-                if battery.percent != nil { preciseReadings += 1 }
-            }
-            return results
-        } ?? []
+        }
     }
 }

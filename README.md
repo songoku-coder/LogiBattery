@@ -5,14 +5,14 @@
 <p align="center">Check your Logitech keyboard and mouse batteries at a glance in the Mac menu bar.</p>
 <p align="center"><a href="./README.ja.md">🇯🇵 日本語</a> ｜ <a href="./README.md"><strong>🇺🇸 English</strong></a> ｜ <a href="./README.zh-CN.md">🇨🇳 简体中文</a></p>
 <p align="center">
-  <a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.0"><img src="docs/images/version.svg" alt="v1.2.0"></a>
+  <a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.2"><img src="docs/images/version.svg" alt="v1.2.2"></a>
   <img src="docs/images/macos.svg" alt="macOS 15+">
   <img src="docs/images/chip.svg" alt="Apple Silicon">
   <img src="docs/images/swift.svg" alt="Swift 6.2.3">
 </p>
 <p align="center">
-  <a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.0/LogiBattery-1.2.0-macOS-arm64.zip"><img src="docs/images/en/download.svg" width="300" height="44" alt="Download for Mac · v1.2.0"></a><br>
-  <sub><a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.0/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.0">Release notes</a>　·　macOS 15+ / arm64</sub>
+  <a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.2/LogiBattery-1.2.2-macOS-arm64.zip"><img src="docs/images/en/download.svg" width="300" height="44" alt="Download for Mac · v1.2.2"></a><br>
+  <sub><a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.2/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.2">Release notes</a>　·　macOS 15+ / arm64</sub>
 </p>
 <p align="center">
   <img src="docs/images/en/overview-light.png" width="816" alt="Keyboard and mouse battery levels in Light Mode"><br>
@@ -45,7 +45,7 @@
 | Logi Bolt | Optional direct readings for the USB-A receiver `046D:C548`. Earlier testing with this receiver returned battery levels for MX Keys S and MX Master 3S. |
 | Bluetooth | Direct readings work on some devices that expose a compatible Logitech HID++ interface. |
 
-Direct readings through Unifying or other Bolt receiver IDs aren’t supported. Version 1.2.0 was tested with simulated devices. Hardware coverage hasn’t been revalidated for this release.
+Direct readings through Unifying or other Bolt receiver IDs aren’t supported. Version 1.2.2 was tested with simulated devices. Hardware coverage hasn’t been revalidated for this release.
 
 ## Install or upgrade
 
@@ -79,13 +79,14 @@ On an Apple silicon Mac with Xcode installed, run these commands from a fresh cl
 
 ```sh
 ./Scripts/build.sh
-open dist/1.2.0/LogiBattery.app
+open dist/1.2.2/LogiBattery.app
 ```
 
 Quit any running copy before opening the new build. For isolated tests with simulated readings, run `./Scripts/window-tests.sh` in a graphical session.
 
 ## Release history
 
+- [1.2.2 · Build 8](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.2) — Reliability fixes for direct readings, stale results, low battery alerts, and wake handling.
 - [1.2.0 · Build 6](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.0) — English and Japanese join Simplified Chinese, with automatic language selection and live switching.
 - [1.1.0](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.1.0) — Native four-page window, original keyboard and mouse artwork, and settings shared with the menu bar.
 - [1.0.0](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.0.0) — Two-row menu bar display and Logi Bolt direct readings.

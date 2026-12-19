@@ -18,6 +18,7 @@
 "privacy" = "Battery data stays on your Mac. No input logging or background network access.";
 "basic" = "Preferences";
 "login" = "Open at Login";
+"login.pending" = "Open at Login (Pending Approval, Click to Cancel)";
 "login.hint" = "Allow LogiBattery in System Settings → General → Login Items & Extensions.";
 "direct" = "Read Battery Levels Directly via Bolt or Bluetooth";
 "interval" = "Refresh every";

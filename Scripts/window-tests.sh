@@ -2,8 +2,8 @@
 # 独立标识的 UI 测试进程。替身构建使用独立锁及内存设置，绝不查询硬件。
 set -euo pipefail
 cd "$(dirname "$0")/.."
-mkdir -p .build/ModuleCache dist/1.2.0/tests
-out="$(mktemp -d "$PWD/dist/1.2.0/tests/run.XXXXXX")"
+mkdir -p .build/ModuleCache dist/1.2.2/tests
+out="$(mktemp -d "$PWD/dist/1.2.2/tests/run.XXXXXX")"
 echo "$out"
 stage="$(mktemp -d "$PWD/.build/window.XXXXXX")"
 app="$stage/WindowTests.app"

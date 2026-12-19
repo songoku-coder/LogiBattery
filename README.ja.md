@@ -5,14 +5,14 @@
 <p align="center">ロジクールのキーボードとマウスのバッテリー残量を、Macのメニューバーでひと目で確認。</p>
 <p align="center"><a href="./README.ja.md"><strong>🇯🇵 日本語</strong></a> ｜ <a href="./README.md">🇺🇸 English</a> ｜ <a href="./README.zh-CN.md">🇨🇳 简体中文</a></p>
 <p align="center">
-  <a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.0"><img src="docs/images/version.svg" alt="v1.2.0"></a>
+  <a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.2"><img src="docs/images/version.svg" alt="v1.2.2"></a>
   <img src="docs/images/macos.svg" alt="macOS 15+">
   <img src="docs/images/chip.svg" alt="Apple Silicon">
   <img src="docs/images/swift.svg" alt="Swift 6.2.3">
 </p>
 <p align="center">
-  <a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.0/LogiBattery-1.2.0-macOS-arm64.zip"><img src="docs/images/ja/download.svg" width="300" height="44" alt="Mac版をダウンロード · v1.2.0"></a><br>
-  <sub><a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.0/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.0">リリースノート</a>　·　macOS 15+ / arm64</sub>
+  <a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.2/LogiBattery-1.2.2-macOS-arm64.zip"><img src="docs/images/ja/download.svg" width="300" height="44" alt="Mac版をダウンロード · v1.2.2"></a><br>
+  <sub><a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.2/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.2">リリースノート</a>　·　macOS 15+ / arm64</sub>
 </p>
 <p align="center">
   <img src="docs/images/ja/overview-light.png" width="816" alt="ライトモードで表示したキーボードとマウスの残量"><br>
@@ -45,7 +45,7 @@
 | Logi Bolt | USB-Aレシーバー `046D:C548` では直接取得を有効にできます。以前の動作確認では、このレシーバー経由でMX Keys SとMX Master 3Sの残量を取得できました。 |
 | Bluetooth | 対応するロジクールのHID++インターフェイスを備えた一部の機種で直接取得できます。 |
 
-Unifyingや製品IDの異なるBoltレシーバー経由の直接取得には対応していません。1.2.0のテストには模擬デバイスを使用しており、実機での再検証は行っていません。
+Unifyingや製品IDの異なるBoltレシーバー経由の直接取得には対応していません。1.2.2のテストには模擬デバイスを使用しており、実機での再検証は行っていません。
 
 ## インストールとアップデート
 
@@ -79,13 +79,14 @@ XcodeをインストールしたAppleシリコンMacで、クローンしたリ�
 
 ```sh
 ./Scripts/build.sh
-open dist/1.2.0/LogiBattery.app
+open dist/1.2.2/LogiBattery.app
 ```
 
 新しいビルドを開く前に、起動中のLogiBatteryを終了してください。デスクトップにログインした状態で `./Scripts/window-tests.sh` を実行すると、独立したテスト用アプリで模擬データを使ったテストができます。
 
 ## 更新履歴
 
+- [1.2.2 · ビルド8](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.2) — 直接取得の信頼性、古い結果の扱い、残量低下の通知、スリープ復帰時の処理を改善。
 - [1.2.0 · ビルド6](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.0) — 簡体字中国語に加え、日本語と英語に対応。言語の自動選択と再起動不要の切り替えが可能になりました。
 - [1.1.0](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.1.0) — 4つの画面を備えたネイティブウインドウ、独自のキーボードとマウスのイラスト、メニューバーとの設定の同期を追加しました。
 - [1.0.0](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.0.0) — メニューバーでの2段表示とLogi Bolt経由の残量の直接取得に対応しました。

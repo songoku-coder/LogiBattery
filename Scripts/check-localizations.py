@@ -48,7 +48,10 @@ for file in (root / 'Sources').glob('*.swift'):
 assert not (base.keys() - used), base.keys() - used
 print('PASS: source coverage and UI literal scan')
 if len(sys.argv) > 1:
-    bundle = Path(sys.argv[1]) / 'Contents/Resources'
+    app = Path(subprocess.check_output([str(root / 'Scripts/latest-build.sh')], text=True).strip()
+               if sys.argv[1] == '--latest' else sys.argv[1])
+    print('检查应用', app)
+    bundle = app / 'Contents/Resources'
     assert {d.stem for d in bundle.glob('*.lproj')} == set(tables)
     for code in tables:
         relative = Path(code + '.lproj/Localizable.strings')

@@ -6,7 +6,7 @@ import AppKit
     private static let mouse = rasterize(drawMouse)
     static func image(_ role: DeviceRole) -> NSImage { role == .keyboard ? keyboard : mouse }
 
-    private static func rasterize(_ draw: (CGContext) -> Void) -> NSImage {
+    private static func rasterize(_ draw: @MainActor (CGContext) -> Void) -> NSImage {
         let size = NSSize(width: 240, height: 126)
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 720, pixelsHigh: 378,
                                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
