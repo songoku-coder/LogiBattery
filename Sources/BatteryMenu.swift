@@ -18,6 +18,7 @@ final class CancelFlag: @unchecked Sendable {
     private var statusItem: NSMenuItem!
     private var notificationsItem: NSMenuItem!
     private var loginItem: NSMenuItem!
+    private var iconsItem: NSMenuItem!
     private var directItem: NSMenuItem!
     private var refreshItem: NSMenuItem!
     private var intervals: NSMenu!
@@ -117,7 +118,7 @@ final class CancelFlag: @unchecked Sendable {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         #if !WINDOW_TESTS
-        let newItem = NSStatusBar.system.statusItem(withLength: BarLayout.width)
+        let newItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item = newItem
         guard let button = newItem.button else { NSApp.terminate(nil); return }
         newItem.menu = menu
@@ -164,6 +165,7 @@ final class CancelFlag: @unchecked Sendable {
             row.representedObject = language.rawValue
         }
         submenuItem("language", languages)
+        iconsItem = action("showIcons", #selector(toggleIcons), in: menu)
         notificationsItem = action("notices", #selector(toggleNotifications), in: menu)
         directItem = action("direct", #selector(toggleDirect), in: menu)
         loginItem = action("login", #selector(toggleLogin), in: menu)
@@ -307,7 +309,11 @@ final class CancelFlag: @unchecked Sendable {
         // 同一状态项可同时显示在不同缩放的屏幕上。
         var scales = Set(NSScreen.screens.map(\.backingScaleFactor))
         scales.insert(button.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2)
-        icon.render(on: button, rows: current ?? rows, height: height, appearance: button.effectiveAppearance, scales: scales.sorted())
+        if icon.render(on: button, rows: current ?? rows, height: height, appearance: button.effectiveAppearance,
+                       scales: scales.sorted(), showIcons: options.showIcons),
+           let item, let width = button.image?.size.width, item.length != width {
+            item.length = width
+        }
     }
 
     private func render() {
@@ -377,7 +383,8 @@ final class CancelFlag: @unchecked Sendable {
         #endif
         notificationsItem.state = useNotifications ? .on : .off
         directItem.state = preferences.bool(forKey: "HIDPPEnabled") ? .on : .off
-        options = Options(interval: interval, direct: directItem.state == .on, notices: useNotifications,
+        iconsItem.state = preferences.object(forKey: "ShowDeviceIcons") as? Bool == false ? .off : .on
+        options = Options(interval: interval, showIcons: iconsItem.state == .on, direct: directItem.state == .on, notices: useNotifications,
                           login: login == .enabled, approval: login == .requiresApproval)
         updateLoginItem()
         if let state = mainWindow?.state, state.options != options { state.options = options }
@@ -385,6 +392,13 @@ final class CancelFlag: @unchecked Sendable {
     private func updateLoginItem() {
         loginItem.state = options.login || options.approval ? .on : .off
         loginItem.title = options.approval ? L("login.pending") : L("login")
+    }
+    @objc func toggleIcons() {
+        options.showIcons.toggle()
+        preferences.set(options.showIcons, forKey: "ShowDeviceIcons")
+        iconsItem.state = options.showIcons ? .on : .off
+        mainWindow?.state.options = options
+        renderIcon()
     }
     @objc func toggleDirect() {
         #if WINDOW_TESTS

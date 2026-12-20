@@ -2,22 +2,33 @@
   <img src="Resources/LogiBattery.png" width="96" height="96" alt="LogiBattery">
 </p>
 <h1 align="center">LogiBattery</h1>
-<p align="center">ロジクールのキーボードとマウスのバッテリー残量を、Macのメニューバーでひと目で確認。</p>
+<p align="center">ロジクールのキーボードとマウスの残量をMacのメニューバーに2段で表示。アイコンを隠して、残量だけを表示することもできます。</p>
 <p align="center"><a href="./README.ja.md"><strong>🇯🇵 日本語</strong></a> ｜ <a href="./README.md">🇺🇸 English</a> ｜ <a href="./README.zh-CN.md">🇨🇳 简体中文</a></p>
 <p align="center">
-  <a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.2"><img src="docs/images/version.svg" alt="v1.2.2"></a>
+  <a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.3"><img src="docs/images/version.svg" alt="v1.2.3"></a>
   <img src="docs/images/macos.svg" alt="macOS 15+">
   <img src="docs/images/chip.svg" alt="Apple Silicon">
   <img src="docs/images/swift.svg" alt="Swift 6.2.3">
 </p>
 <p align="center">
-  <a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.2/LogiBattery-1.2.2-macOS-arm64.zip"><img src="docs/images/ja/download.svg" width="300" height="44" alt="Mac版をダウンロード · v1.2.2"></a><br>
-  <sub><a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.2/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.2">リリースノート</a>　·　macOS 15+ / arm64</sub>
+  <a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.3/LogiBattery-1.2.3-macOS-arm64.zip"><img src="docs/images/ja/download.svg" width="300" height="44" alt="Mac版をダウンロード · v1.2.3"></a><br>
+  <sub><a href="https://github.com/songoku-coder/LogiBattery/releases/download/v1.2.3/SHA256SUMS.txt">SHA-256</a>　·　<a href="https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.3">リリースノート</a>　·　macOS 15+ / arm64</sub>
 </p>
 <p align="center">
   <img src="docs/images/ja/overview-light.png" width="816" alt="ライトモードで表示したキーボードとマウスの残量"><br>
   <sub>実際のアプリ画面です。デバイス、残量、アクセス権の状態にはサンプルデータを使用しています。</sub>
 </p>
+
+## メニューバーの表示を選ぶ
+
+「一般」またはメニューバーのメニューで**「デバイスアイコンを表示」**をオフにすると、上段にキーボード、下段にマウスの残量だけが表示されます。どちらで切り替えてもすぐに反映され、次回起動時も設定が引き継がれます。初期設定ではアイコンが表示され、従来よりも数字との間隔が狭くなっています。
+
+| 1.2.2 | 1.2.3 · アイコンあり | 1.2.3 · 残量のみ |
+| :---: | :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/bar-before-dark.png"><img src="docs/images/bar-before-light.png" width="108" height="44" alt="1.2.2 · 86% / 72%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/bar-icons-dark.png"><img src="docs/images/bar-icons-light.png" width="78" height="44" alt="1.2.3 · アイコンあり · 86% / 72%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/bar-plain-dark.png"><img src="docs/images/bar-plain-light.png" width="54" height="44" alt="1.2.3 · 残量のみ · 86% / 72%"></picture> |
+| 54 pt | 39 pt | 27 pt |
+
+高さ22 ptのボタンで、どちらも充電していないときの表示幅を測定しました。残量のみの表示は54 ptから27 ptになり、1.2.2に比べて**表示幅が50%縮小**しました。画像はサンプルデータを使った実際の画面を拡大したものです。macOSが追加する余白は含みません。充電中はどちらの表示でも緑の稲妻の分だけ7 pt広がります。残量低下時の色分けや、残量が不明なときの「--」もそのままです。
 
 ## 1つのアイコンで、2台の残量を確認
 
@@ -45,7 +56,7 @@
 | Logi Bolt | USB-Aレシーバー `046D:C548` では直接取得を有効にできます。以前の動作確認では、このレシーバー経由でMX Keys SとMX Master 3Sの残量を取得できました。 |
 | Bluetooth | 対応するロジクールのHID++インターフェイスを備えた一部の機種で直接取得できます。 |
 
-Unifyingや製品IDの異なるBoltレシーバー経由の直接取得には対応していません。1.2.2のテストには模擬デバイスを使用しており、実機での再検証は行っていません。
+Unifyingや製品IDの異なるBoltレシーバー経由の直接取得には対応していません。1.2.3のテストには模擬デバイスを使用しており、実機での再検証は行っていません。
 
 ## インストールとアップデート
 
@@ -79,13 +90,14 @@ XcodeをインストールしたAppleシリコンMacで、クローンしたリ�
 
 ```sh
 ./Scripts/build.sh
-open dist/1.2.2/LogiBattery.app
+open dist/1.2.3/LogiBattery.app
 ```
 
 新しいビルドを開く前に、起動中のLogiBatteryを終了してください。デスクトップにログインした状態で `./Scripts/window-tests.sh` を実行すると、独立したテスト用アプリで模擬データを使ったテストができます。
 
 ## 更新履歴
 
+- [1.2.3 · ビルド9](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.3) — アイコンと残量の間隔を調整。アイコンを隠すと、通常時の表示幅が従来の半分になります。
 - [1.2.2 · ビルド8](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.2) — 直接取得の信頼性、古い結果の扱い、残量低下の通知、スリープ復帰時の処理を改善。
 - [1.2.0 · ビルド6](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.2.0) — 簡体字中国語に加え、日本語と英語に対応。言語の自動選択と再起動不要の切り替えが可能になりました。
 - [1.1.0](https://github.com/songoku-coder/LogiBattery/releases/tag/v1.1.0) — 4つの画面を備えたネイティブウインドウ、独自のキーボードとマウスのイラスト、メニューバーとの設定の同期を追加しました。

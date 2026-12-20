@@ -40,6 +40,7 @@ enum AppInfo {
 
 struct Options: Equatable {
     var interval = 5
+    var showIcons = true
     var direct = false
     var notices = false
     var login = false

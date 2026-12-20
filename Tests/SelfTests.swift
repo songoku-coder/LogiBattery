@@ -68,17 +68,19 @@ import AppKit
                 if i % 7 == 0 {
                     let style: NSAppearance.Name = draws % 2 == 0 ? .aqua : .darkAqua
                     let image = BarLayout.image(rows: rows, height: 24, appearance: NSAppearance(named: style))
-                    precondition(image.size == CGSize(width: 54, height: 24))
-                    let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 108, pixelsHigh: 48,
+                    let width = BarLayout.width(rows, height: 24, showIcons: true)
+                    precondition(image.size == CGSize(width: width, height: 24) && width < 54)
+                    let pixels = Int(2 * width)
+                    let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: 48,
                                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
                     NSGraphicsContext.saveGraphicsState()
                     NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-                    image.draw(in: NSRect(x: 0, y: 0, width: 108, height: 48))
+                    image.draw(in: NSRect(x: 0, y: 0, width: 2 * width, height: 48))
                     NSGraphicsContext.restoreGraphicsState()
                     precondition(bitmap.representation(using: .png, properties: [:])?.isEmpty == false)
                     func hasInk(_ yRange: Range<Int>) -> Bool {
-                        yRange.contains { y in (0..<108).contains { x in (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.25 } }
+                        yRange.contains { y in (0..<pixels).contains { x in (bitmap.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.25 } }
                     }
                     precondition(hasInk(0..<24) && hasInk(24..<48), "Both rendered rows must contain foreground pixels")
                     draws += 1

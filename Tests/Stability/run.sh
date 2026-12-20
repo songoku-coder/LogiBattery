@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source_dir="${1:-.}"
-mkdir -p dist/1.2.2/tests .build/ModuleCache
-out="$(mktemp -d "$PWD/dist/1.2.2/tests/stability.XXXXXX")"
+mkdir -p dist/1.2.3/tests .build/ModuleCache
+out="$(mktemp -d "$PWD/dist/1.2.3/tests/stability.XXXXXX")"
 echo "$out"
 app="$out/Stability.app"
 bin="$app/Contents/MacOS/Stability"

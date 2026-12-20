@@ -32,6 +32,8 @@ struct SettingsView: View {
                     setting(L("login"), enabled: options.login || options.approval) { state.menu?.toggleLogin() }
                     if options.approval { hint(L("login.hint")) }
                     Divider()
+                    setting(L("showIcons"), enabled: options.showIcons) { state.menu?.toggleIcons() }
+                    Divider()
                     setting(L("direct"), enabled: options.direct) { state.menu?.toggleDirect() }
                     Divider()
                     HStack {

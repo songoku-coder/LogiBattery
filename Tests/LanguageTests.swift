@@ -11,14 +11,19 @@ import AppKit
         switch phase {
         case "write":
             precondition(language.selection == .system)
+            precondition(prefs.object(forKey: "ShowDeviceIcons") == nil)
+            prefs.set(false, forKey: "ShowDeviceIcons")
             prefs.set(30, forKey: "RefreshMinutes")
             language.select(.japanese)
         case "read":
             precondition(language.selection == .japanese && language.current == .japanese)
             precondition(prefs.integer(forKey: "RefreshMinutes") == 30)
+            precondition(prefs.object(forKey: "ShowDeviceIcons") as? Bool == false)
+            prefs.set(true, forKey: "ShowDeviceIcons")
             language.select(.system)
         default:
             precondition(language.selection == .system && language.current == .match(Locale.preferredLanguages))
+            precondition(prefs.object(forKey: "ShowDeviceIcons") as? Bool == true)
             prefs.removePersistentDomain(forName: suite)
         }
         precondition(prefs.synchronize())

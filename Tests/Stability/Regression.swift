@@ -229,7 +229,7 @@ enum Fake {
             await refresh(.normal)
             precondition(mouse == 73 && counts.alerts == 0 && counts.peak == 1 && counts.opens == counts.closes)
             print("PASS: delayed replies, no response, send failure, delayed open, recovery")
-            if AppInfo.version == "1.2.2" { await heldIO() }
+            if !old && AppInfo.version != "1.2.1" { await heldIO() }
         }
         beat.cancel()
         print(String(format:"main heartbeat 20ms ticks=%d maxGap=%.3fms",ticks,maxGap*1000))

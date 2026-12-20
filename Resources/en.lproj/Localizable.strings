@@ -20,6 +20,7 @@
 "login" = "Open at Login";
 "login.pending" = "Open at Login (Pending Approval, Click to Cancel)";
 "login.hint" = "Allow LogiBattery in System Settings → General → Login Items & Extensions.";
+"showIcons" = "Show Device Icons";
 "direct" = "Read Battery Levels Directly via Bolt or Bluetooth";
 "interval" = "Refresh every";
 "schedule" = "Refresh Interval";

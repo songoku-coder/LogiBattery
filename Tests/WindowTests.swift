@@ -9,6 +9,7 @@ final class TestPreferences: UserDefaults {
     override func string(forKey key: String) -> String? { strings[key] }
     override func set(_ value: Any?, forKey key: String) { strings[key] = value as? String }
     private var values: [String: Int] = ["HIDPPEnabled": 1]
+    override func object(forKey key: String) -> Any? { values[key].map { NSNumber(value: $0) } }
     override func integer(forKey key: String) -> Int { values[key] ?? 0 }
     override func bool(forKey key: String) -> Bool { integer(forKey: key) != 0 }
     override func set(_ value: Bool, forKey key: String) { values[key] = value ? 1 : 0 }
@@ -60,6 +61,7 @@ enum WindowTests {
             try await idle("closed")
             try await stress(menu)
             try await idle("after100")
+            try await iconStress(menu)
             try await LanguageTests.stress(menu)
             print("PASS: finished")
             NSApp.terminate(nil)
@@ -186,6 +188,55 @@ enum WindowTests {
         try await Task.sleep(for: .milliseconds(600))
         precondition(old == nil && model == nil && window == nil)
         print("PASS: 100 open, repeated open, close cycles, final weak references nil")
+    }
+
+    @MainActor static func iconStress(_ menu: BatteryMenu) async throws {
+        menu.openWindow()
+        weak var controller = menu.mainWindow
+        controller?.state.select(.general)
+        let timer = menu.testTimer, before = calls.withLock { $0 }
+        let index = menu.testMenu.indexOfItem(withTitle: L("showIcons"))
+        let entry = menu.testMenu.items[index]
+        precondition(controller?.state.options.showIcons == true && entry.state == .on)
+        // 使用与正式菜单相同的位图缓存，离屏按钮避免反复挤动用户菜单栏。
+        let button = NSButton(), icon = BarIcon(), appearance = NSAppearance(named: .aqua)!
+        let rows = devices.map { BarRow.make($0.role, reading: $0) }
+        let images = NSHashTable<NSImage>.weakObjects()
+        func paint(_ show: Bool) -> Bool {
+            icon.render(on: button, rows: rows, height: 22, appearance: appearance, scales: [2], showIcons: show)
+        }
+        precondition(paint(true))
+        let wide = button.image!.size.width
+        try await sample("icons-start")
+        let start = ProcessInfo.processInfo.systemUptime, used = cpu()
+        var writes = 0, hits = 0
+        for i in 1...1000 {
+            autoreleasepool {
+                let show = i.isMultiple(of: 2)
+                if show { controller?.state.menu?.toggleIcons() }
+                else { menu.testMenu.performActionForItem(at: index) }
+                precondition(controller?.state.options.showIcons == show && entry.state == (show ? .on : .off))
+                images.add(button.image!)
+                if paint(show) { writes += 1 }
+                let bitmap = button.image!
+                precondition(bitmap.size.width == (show ? wide : wide - 12))
+                if !paint(show) && button.image === bitmap { hits += 1 }
+            }
+            try await Task.sleep(for: .milliseconds(10))
+            if i.isMultiple(of: 200) {
+                print("icons=\(i) retained old images=\(images.allObjects.count)")
+                try await sample("icons-\(i)")
+            }
+        }
+        let elapsed = ProcessInfo.processInfo.systemUptime - start, seconds = cpu() - used
+        print(String(format:"1000 icon changes %.3f s, CPU %.4f s (%.3f%%)", elapsed, seconds, 100*seconds/elapsed))
+        precondition(writes == 1000 && hits == 1000 && images.allObjects.isEmpty)
+        precondition(timer === menu.testTimer && before == calls.withLock { $0 })
+        controller?.window?.performClose(nil)
+        try await Task.sleep(for: .milliseconds(500))
+        precondition(controller == nil)
+        print("PASS: icon menu ↔ settings, 1000 writes, 1000 hits, old images + controller released, same timer, 0 extra reads")
+        try await idle("afterIcons")
     }
 
     static func cpu() -> Double {

@@ -49,16 +49,35 @@ import AppKit
         render(rows, dark, 22, [2])
         precondition(button.writes == 6 && button.image?.size.height == 22)
         render(rows, dark, 22, [1])
-        precondition(button.writes == 7 && button.image?.representations.first?.pixelsWide == 54)
+        let width = BarLayout.width(rows, height: 22, showIcons: true)
+        precondition(button.writes == 7 && button.image?.representations.first?.pixelsWide == Int(width))
         render(rows, dark, 22, [1, 2])
         let reps = button.image!.representations
         precondition(button.writes == 8 && reps.count == 2)
-        precondition(reps.allSatisfy { $0 is NSBitmapImageRep && $0.size == CGSize(width: 54, height: 22) })
-        precondition(reps.map(\.pixelsWide).sorted() == [54, 108])
+        precondition(reps.allSatisfy { $0 is NSBitmapImageRep && $0.size == CGSize(width: width, height: 22) })
+        precondition(reps.map(\.pixelsWide).sorted() == [Int(width), Int(width)*2])
         render(missing, dark, 22, [1, 2])
         precondition(button.writes == 9 && button.toolTip == L("tooltip.row", DeviceRole.keyboard.label, "--") + L("tooltip.separator") + L("tooltip.row", DeviceRole.mouse.label, "--"))
         render(rows, dark, 22, [1, 2])
         precondition(button.writes == 10 && generated == 10)
+        for show in [false, true] {
+            precondition(icon.render(on: button, rows: rows, height: 22, appearance: dark, scales: [1, 2], showIcons: show))
+            let cached = button.image!
+            precondition(cached.size.width == (show ? width : width - 12))
+            precondition(!icon.render(on: button, rows: rows, height: 22, appearance: dark, scales: [1, 2], showIcons: show))
+            precondition(button.image === cached)
+            for h in [CGFloat(20), 22, 24, 26] {
+                for charging in [false, true] {
+                    let sizes = (0...100).map { n -> CGFloat in
+                        let pair = [BarRow(role: .keyboard, value: "\(n)%", tone: charging ? .charging : .normal), missing[1]]
+                        return BarLayout.width(pair, height: h, showIcons: show)
+                    }
+                    precondition(Set(sizes).count == 1 && sizes[0] < 54)
+                }
+            }
+        }
+        precondition(button.writes == 12)
+        print("PASS: mode cache, 0...100% stable widths at 20/22/24/26 pt, charging and normal")
         print("PASS: content, charging, appearance, height, scaling, bitmap-only reps, disconnect and recovery")
     }
 }

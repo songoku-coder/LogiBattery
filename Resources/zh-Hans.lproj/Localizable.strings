@@ -20,6 +20,7 @@
 "login" = "登录时自动启动";
 "login.pending" = "登录时自动启动（待批准，点按取消）";
 "login.hint" = "请在系统设置的「登录项与扩展」中批准启动。";
+"showIcons" = "显示设备图标";
 "direct" = "启用 Bolt／蓝牙电量直读";
 "interval" = "自动刷新间隔";
 "schedule" = "刷新间隔";
